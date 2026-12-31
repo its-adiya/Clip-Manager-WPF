@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ClipsManager.Tests/ClipsManager.Tests.csproj" />
+  <Project Path="ClipsManager/ClipsManager.csproj" />
+</Solution>
