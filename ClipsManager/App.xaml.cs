@@ -13,7 +13,7 @@ public partial class App : Application
         var profile = Environment.GetEnvironmentVariable("CLIPSMANAGER_DATA_FOLDER");
         try
         {
-            // Keep 2.x and 3.x mutually exclusive on the default data store.
+            // Keep the legacy and WPF apps mutually exclusive on the default data store.
             // An isolated test/portable profile gets its own activation event.
             var suffix = "";
             if (string.IsNullOrWhiteSpace(profile)) profile = null;

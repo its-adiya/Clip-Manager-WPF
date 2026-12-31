@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -72,7 +73,9 @@ internal sealed class TestApp(string[] args) : App
 
     private static async Task Shell(MainWindow host, string temp)
     {
-        Assert(AppUpdater.CurrentVersion.ToString(3) == "3.0.0", "App assembly is version 3.0.0.");
+        var version = typeof(AppUpdater).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Assert(AppUpdater.CurrentVersion.ToString(3) == version.Split('+', '-')[0], "Updater version matches the app release version.");
+        Assert(AppUpdater.ReleasesUrl == "https://github.com/its-adiya/Clip-Manager-WPF/releases", "Updates use the WPF release repository.");
         var images = Environment.GetEnvironmentVariable("CLIPS_TEST_SCREENSHOTS");
         foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
         {

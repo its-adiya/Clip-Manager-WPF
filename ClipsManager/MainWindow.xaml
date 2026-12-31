@@ -1,5 +1,5 @@
 <Window x:Class="VideoTrayApp.MainWindow" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Style="{DynamicResource {x:Type Window}}" Title="Clips Manager  3.0.0" Width="1280" Height="860"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Style="{DynamicResource {x:Type Window}}" Title="Clips Manager" Width="1280" Height="860"
  MinWidth="900" MinHeight="580" WindowStartupLocation="CenterScreen">
  <Grid Background="{DynamicResource Canvas}">
   <Grid.ColumnDefinitions><ColumnDefinition x:Name="RailWidth" Width="226"/><ColumnDefinition/></Grid.ColumnDefinitions>

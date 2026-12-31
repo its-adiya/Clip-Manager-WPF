@@ -15,8 +15,9 @@ namespace VideoTrayApp
 
     public static class AppUpdater
     {
-        private const string RepoOwner = "ymofvtd";
-        private const string RepoName = "Clip-Manager";
+        private const string RepoOwner = "its-adiya";
+        private const string RepoName = "Clip-Manager-WPF";
+        internal const string ReleasesUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases";
 
         private static readonly HttpClient Http = new()
         {
@@ -36,6 +37,8 @@ namespace VideoTrayApp
             string url = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
 
             using var response = await Http.GetAsync(url, cancellationToken);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                throw new InvalidOperationException("No public release found. For private releases, select View GitHub releases and sign in.");
             response.EnsureSuccessStatusCode();
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);

@@ -77,7 +77,7 @@ internal partial class MainWindow
     private void SetupTray()
     {
         tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application;
-        tray.Text = "Clips Manager 3.0.0";
+        tray.Text = $"Clips Manager {AppUpdater.CurrentVersion.ToString(3)}";
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Restore(); };
         var menu = new Forms.ContextMenuStrip();
         void Add(string title, Action action) => menu.Items.Add(title, null, (_, _) =>

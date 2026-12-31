@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Diagnostics;
 using static VideoTrayApp.Ui;
 
 namespace VideoTrayApp;
@@ -100,7 +101,9 @@ internal partial class MainWindow
             Row(saveMonthly, Button("Prepare manually", () => Navigate("monthly"))), monthlyStatus)));
         install = Button("Download and install…", async () => await InstallAsync()); install.IsEnabled = false;
         Tab("Updates", Card(Stack(Text($"Clips Manager  {AppUpdater.CurrentVersion.ToString(3)}", 18, bold: true),
-            Row(Button("Check for updates", async () => await CheckUpdatesAsync(), true), install), updateStatus)));
+            Row(Button("Check for updates", async () => await CheckUpdatesAsync(), true), install,
+                Button("View GitHub releases", () => Process.Start(new ProcessStartInfo(AppUpdater.ReleasesUrl) { UseShellExecute = true }))),
+            updateStatus)));
         Tab("About", Card(Stack(Text($"Clips Manager  {AppUpdater.CurrentVersion.ToString(3)}", 20, bold: true), Text("Windows x64   /   .NET 10   /   WPF", 14, "Muted"),
             Text(DataFolder), Row(Button("Open data and logs", () => { Directory.CreateDirectory(DataFolder); Open(DataFolder); }),
             Button("Open archive", () => Navigate("Archive"))))));

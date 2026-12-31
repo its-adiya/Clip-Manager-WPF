@@ -26,8 +26,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          # Full history so we can compare versions against github.event.before
-          # (multi-commit pushes) and HEAD~1 reliably.
+          # Compare against the commit before the push, including multi-commit pushes.
           fetch-depth: 0
 
       - name: Setup .NET 10
@@ -95,43 +94,31 @@ jobs:
         id: version-bump
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_VERSION: ${{ steps.get-version.outputs.version }}
         run: |
-          function Get-CsprojVersionFromText {
-            param([string]$Text)
-            if ([string]::IsNullOrEmpty($Text)) { return '' }
-            if ($Text -match '<Version>([^<]+)</Version>') {
-              return $Matches[1].Trim()
+          # A new branch has an all-zero before SHA and may have no parent commit.
+          $before = $env:BEFORE_SHA
+          $project = 'ClipsManager/ClipsManager.csproj'
+          $prevVer = ''
+          if ($before -and $before -notmatch '^0+$') {
+            $previousProject = git ls-tree --name-only $before -- $project
+            if ($LASTEXITCODE -ne 0) { throw "Cannot inspect previous commit $before" }
+            if ($previousProject) {
+              $prevText = git show "${before}:$project" | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "Cannot read $project at $before" }
+              if ($prevText -match '<Version>([^<]+)</Version>') {
+                $prevVer = $Matches[1].Trim()
+              }
             }
-            return ''
           }
 
-          $changed = 'false'
-          try {
-            $currText = Get-Content 'ClipsManager/ClipsManager.csproj' -Raw
-            $currVer = Get-CsprojVersionFromText $currText
-
-            # Prefer the SHA before this push (handles multi-commit pushes).
-            # Fall back to HEAD~1 when before is missing (e.g. first commit).
-            $before = '${{ github.event.before }}'
-            $prevText = $null
-            if ($before -and $before -ne '0000000000000000000000000000000000000000') {
-              $prevText = git show "${before}:ClipsManager/ClipsManager.csproj" 2>$null | Out-String
-            }
-            if (-not $prevText) {
-              $prevText = git show 'HEAD~1:ClipsManager/ClipsManager.csproj' 2>$null | Out-String
-            }
-
-            $prevVer = Get-CsprojVersionFromText $prevText
-
-            if ($currVer -and $prevVer -ne $currVer) {
-              $changed = 'true'
-              Write-Host "Version bumped: $prevVer -> $currVer"
-            } else {
-              Write-Host "Version unchanged (prev='$prevVer', curr='$currVer'); build only, no release"
-            }
-          } catch {
-            Write-Host "Could not compare previous commit; skipping auto-release: $($_.Exception.Message)"
-          }
+          $currVer = $env:CURRENT_VERSION
+          $changed = ($currVer -ne $prevVer).ToString().ToLowerInvariant()
+          if (-not $prevVer) { Write-Host "Initial release: $currVer" }
+          elseif ($changed -eq 'true') { Write-Host "Version changed: $prevVer -> $currVer" }
+          else { Write-Host "Version unchanged: $currVer. Build only." }
           "changed=$changed" >> $env:GITHUB_OUTPUT
 
       - name: Restore NuGet packages

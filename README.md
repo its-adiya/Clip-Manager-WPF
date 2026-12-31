@@ -1,11 +1,11 @@
-# Clips Manager 3.0.0
+# Clips Manager WPF v1.0.0
 
 Clips Manager is a native Windows x64 WPF application for organizing MP4 libraries. The solution builds independently of the 2.x repository. The tray icon and tray menu use the Windows Forms notification API. All application pages and review dialogs use WPF.
 
 ## Getting started
 
 1. Exit an older running copy from its tray menu. The two versions share a single-instance lock.
-2. Run `artifacts/ClipsManager-3.0.0.exe` or build the solution below.
+2. Download `ClipsManager-1.0.0.exe` from [GitHub Releases](https://github.com/its-adiya/Clip-Manager-WPF/releases) or build the solution below. Install the WPF version manually the first time. Older builds check a different repository.
 3. Choose a working folder in **Workspace**. Tracking roots, archive routes and compilation sessions have their own settings.
 4. Press **Ctrl+K** to find a tool or **Ctrl+J** to view jobs and history. Switching pages keeps the current form, preview and selection.
 5. Preview proposed changes, check the complete paths and confirm. Filtering a review only hides rows. It never removes changes from the plan.
@@ -37,7 +37,7 @@ The scheduler compares normalized Windows paths including ancestor folders. Diff
 | Transcribe clips | Transcribe a file or folder locally with Windows Media Foundation and Whisper. The first use with speech downloads about 149 MB of models. The Microsoft Visual C++ x64 runtime is required. Existing timed transcripts are preserved. |
 | VOD workspace | Choose the folder containing `Clip Library\Open Clip Library.cmd`. Use the external review launcher, transcribe recordings or open the Finished folder. |
 | Presets | Create, edit, duplicate, rename and set defaults. Opening a preset fills the tool without running it. |
-| Settings | Choose the theme, startup, notifications, duration roots, monthly preparation and manual updates. Updates use the original GitHub release feed. |
+| Settings | Choose the theme, startup, notifications, duration roots, monthly preparation and manual updates. The updater checks public releases from [its-adiya/Clip-Manager-WPF](https://github.com/its-adiya/Clip-Manager-WPF/releases/latest). For private releases, choose **Updates → View GitHub releases** and sign in using your browser. |
 
 **Close to tray** keeps background work alive. Use **Exit** from the tray to cancel foreground jobs, drain route workers and close the app.
 
