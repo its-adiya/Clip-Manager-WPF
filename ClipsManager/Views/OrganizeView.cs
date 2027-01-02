@@ -6,12 +6,13 @@ internal sealed class OrganizeView : UserControl, IPresetView
 {
     private readonly MainWindow host;
     private readonly PresetAction? mode;
-    private readonly TextBox source = Input(), destination = Input(), name = Input("", 200), start = Input("0", 100),
+    private readonly TextBox source = Input(), name = Input("", 200), start = Input("0", 100),
         pad = Input("0", 105), length = Input("12", 160), prefix = Input("", 180), minutes = Input("20", 130), filter = Input("", 210);
     private readonly CheckBox working = Check("Use working folder");
     private readonly ComboBox selection = new() { Width = 252, ItemsSource = new[] { "Numbered MP4s", "All MP4s in this folder", "Archive including subfolders" }, SelectedIndex = 0 };
     private readonly ComboBox month = new() { Width = 170 };
     private readonly TextBox year = Input("", 104);
+    private readonly TextBox? monthlyOutput;
     private readonly TextBlock status = Text("", 14, "Muted"), summary = Text("", 13), detail = Text("", 13, "Muted");
     private readonly DataGrid grid = Table();
     private readonly FrameworkElement setup, preview;
@@ -34,12 +35,12 @@ internal sealed class OrganizeView : UserControl, IPresetView
         working.Checked += (_, _) => { pick.IsEnabled = false; source.Text = host.WorkingFolder; };
         working.Unchecked += (_, _) => pick.IsEnabled = true;
         Loaded += (_, _) => { if (working.IsChecked == true && !busy && Content == setup) source.Text = host.WorkingFolder; };
-        if (mode is PresetAction.PrepareBatch or null) fields.Children.Add(PathField(mode == null ? "Output folder" : "Destination parent folder", destination));
         var options = Stack();
         switch (mode)
         {
             case null:
-                destination.Text = host.Monthly.OutputDirectory;
+                monthlyOutput = Input(host.Monthly.OutputDirectory);
+                fields.Children.Add(PathField("Output folder", monthlyOutput));
                 var previous = DateTime.Today.AddMonths(-1);
                 year.Text = previous.Year.ToString();
                 for (var i = 1; i <= 12; i++) month.Items.Add(new DateTime(2000, i, 1).ToString("MMMM"));
@@ -48,8 +49,9 @@ internal sealed class OrganizeView : UserControl, IPresetView
                 options.Children.Add(Text("Subfolders are included. Clips without an embedded creation date are skipped. Copies are verified and numbered shortest first.", 13, "Muted"));
                 break;
             case PresetAction.PrepareBatch:
+                fields.Children.Add(Text(BatchDestinationResolver.FolderHelp, 13, "Muted"));
                 options.Children.Add(Row(Field("Target minutes", minutes), Field("Include", selection), Field("New batch name (optional)", name)));
-                options.Children.Add(Text("Uses the highest numbered c_ folder when available. Moves clips without backups, recycles exact duplicates, and preserves starter filenames.", 13, "Muted"));
+                options.Children.Add(Text("Moves clips without backups, recycles exact duplicates, and preserves starter filenames.", 13, "Muted"));
                 break;
             case PresetAction.ShuffleBatches:
                 options.Children.Add(Row(Field("Maximum minutes", minutes)));
@@ -101,7 +103,7 @@ internal sealed class OrganizeView : UserControl, IPresetView
         Action = mode ?? PresetAction.PrepareBatch,
         UseWorkingFolder = working.IsChecked == true,
         Target = source.Text.Trim(),
-        Destination = destination.Text.Trim(),
+        Destination = monthlyOutput?.Text.Trim() ?? "",
         BatchFolderName = name.Text.Trim(),
         Selection = (BatchSelection)selection.SelectedIndex,
         DurationMinutes = Number(minutes, "minutes"),
@@ -115,10 +117,13 @@ internal sealed class OrganizeView : UserControl, IPresetView
         if (busy) { host.Notify("This tool is busy. Apply the preset after it finishes."); return; }
         Back();
         working.IsChecked = preset.UseWorkingFolder; source.Text = preset.ResolveTarget(host.WorkingFolder);
-        destination.Text = preset.Destination; minutes.Text = preset.DurationMinutes.ToString(); name.Text = preset.BatchFolderName;
+        minutes.Text = preset.DurationMinutes.ToString(); name.Text = preset.BatchFolderName;
         selection.SelectedIndex = (int)preset.Selection; prefix.Text = preset.Prefix;
         start.Text = preset.Start.ToString(); pad.Text = preset.Padding.ToString(); length.Text = preset.RandomLength.ToString();
-        status.Text = $"Applied {preset.Name}. Analyze to preview the changes.";
+        status.Text = mode == PresetAction.PrepareBatch && preset.Destination.Length > 0
+            && !string.Equals(preset.Destination, source.Text, StringComparison.OrdinalIgnoreCase)
+            ? $"Applied {preset.Name}. The old destination is ignored. Preview the batch inside the selected source folder."
+            : $"Applied {preset.Name}. Analyze to preview the changes.";
     }
     private async Task AnalyzeAsync()
     {
@@ -129,9 +134,9 @@ internal sealed class OrganizeView : UserControl, IPresetView
             var draft = Capture();
             draft.ValidateForSave();
             DateOnly date = mode == null ? new(Number(year, "year"), month.SelectedIndex + 1, 1) : default;
-            if (draft.Target.Length == 0 || (mode is null or PresetAction.PrepareBatch && draft.Destination.Length == 0))
-                throw new ArgumentException("Choose the required folders before analyzing.");
-            paths = new[] { draft.Target, draft.Destination }.Where(p => p.Length > 0).ToArray();
+            if (draft.Target.Length == 0) throw new ArgumentException("Choose a source folder before analyzing.");
+            if (mode == null && draft.Destination.Length == 0) throw new ArgumentException("Choose an output folder before analyzing.");
+            paths = mode == null ? [draft.Target, draft.Destination] : [draft.Target];
             busy = true; setup.IsEnabled = false; status.Text = "Analyzing clips… You can use other tools while this runs.";
             Review? plan = null;
             var result = await host.RunAsync(Title + " · Preview", string.Join("\n", paths), paths, [], (progress, ct) =>

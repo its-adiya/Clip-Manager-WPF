@@ -147,7 +147,8 @@ internal partial class MainWindow
                 Integer("Settling time (seconds)", p.ArchiveSettlingSeconds, v => p.ArchiveSettlingSeconds = v);
                 break;
             case PresetAction.PrepareBatch:
-                Folder("Destination parent", p.Destination, v => p.Destination = v);
+                p.Destination = "";
+                fields.Children.Add(Text(BatchDestinationResolver.FolderHelp, 13, "Muted"));
                 var batch = Input(p.BatchFolderName);
                 Add(Field("New folder name (optional)", batch), () => p.BatchFolderName = batch.Text.Trim());
                 var choices = new ComboBox { ItemsSource = new[] { "Numbered MP4s", "All MP4s in folder", "Archives including subfolders" }, SelectedIndex = (int)p.Selection };

@@ -16,8 +16,8 @@ internal static class ClipBatchPreparer
             .Where(path => VideoFiles.IsMp4(path)
                 && Path.GetFileNameWithoutExtension(path).Length > 0
                 && Path.GetFileNameWithoutExtension(path).All(char.IsAsciiDigit)).ToList();
-        var plan = PrepareBatchPlan.AnalyzeCandidates(sourceFolder, Path.GetDirectoryName(destinationFolder) ?? destinationFolder,
-            new(destinationFolder, false), durationLimit, paths, videoExtensions, progress, ct, shuffleRandom,
+        var plan = PrepareBatchPlan.AnalyzeCandidates(sourceFolder, new(destinationFolder, false),
+            durationLimit, paths, videoExtensions, progress, ct, shuffleRandom,
             candidates is null ? BatchSelection.NumberedMp4 : null);
         return plan.Execute(progress, ct);
     }

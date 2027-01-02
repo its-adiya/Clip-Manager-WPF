@@ -76,22 +76,56 @@ internal static class OrganizeChecks
                 $"{action} executes the exact reviewed mapping, preserving other files.");
         }
 
-        string batchSource = Folder("Batch source"), batchParent = Folder("Batch parent");
-        string starter = Folder("Batch parent", "c_10");
-        Folder("Batch parent", "c_2");
+        string batchSource = Folder("Batch source"), oldParent = Folder("Previous project");
+        string oldStarter = Folder("Previous project", "c_99");
+        string starter = Folder("Batch source", "c_10");
+        Folder("Batch source", "c_2");
         string reserved = Clip(starter, "1.mp4", 4, 31), ignored = Clip(batchSource, "ignore.mp4", 3, 32);
         string longer = Clip(batchSource, "20.mp4", 17, 33), shorter = Clip(batchSource, "10.MP4", 5, 34);
         byte[] shortBytes = File.ReadAllBytes(shorter), longBytes = File.ReadAllBytes(longer), starterBytes = File.ReadAllBytes(reserved);
-        Open(PresetAction.PrepareBatch, batchSource, batchParent);
+        Open(PresetAction.PrepareBatch, batchSource, oldParent);
+        Assert(Visuals<Button>(Page()).Count(b => b.Content as string == "Browse…") == 1
+            && Field<TextBox>("Source folder").Text == batchSource, "Prepare batch has one folder picker.");
         var batch = await Preview();
         Assert(batch.Count(r => r.Action == "Move") == 2 && batch.Count(r => r.Action == "Rename") == 2
-            && File.Exists(shorter) && File.Exists(longer), "Prepare batch reviews the source shuffle and incoming moves.");
+            && batch.Where(r => r.Action == "Move").All(r => Path.GetDirectoryName(r.Proposed) == starter)
+            && File.Exists(shorter) && File.Exists(longer), "Prepare batch ignores a preset's old destination in the preview.");
         await Review(ActionPreset.Label(PresetAction.PrepareBatch), batch, true);
         Assert(File.ReadAllBytes(Path.Combine(starter, "2.MP4")).SequenceEqual(shortBytes)
             && File.ReadAllBytes(Path.Combine(starter, "3.mp4")).SequenceEqual(longBytes)
             && File.ReadAllBytes(reserved).SequenceEqual(starterBytes)
-            && Directory.GetFiles(batchSource).Single() == ignored && !Directory.Exists(Path.Combine(batchSource, "Backup")),
+            && Directory.GetFiles(batchSource).Single() == ignored && !Directory.Exists(Path.Combine(batchSource, "Backup"))
+            && !Directory.EnumerateFileSystemEntries(oldStarter).Any(),
             "Prepare batch uses the highest c_ folder, preserves starters and numbers incoming clips shortest first.");
+
+        string nextSource = Folder("Next project");
+        string nextClip = Clip(Folder("Next project", "2023-08"), "take.mp4", 6, 41);
+        string protectedClip = Clip(Folder("Next project", "Backup"), "keep.mp4", 7, 42);
+        Field<TextBox>("Source folder").Text = nextSource + Path.DirectorySeparatorChar;
+        Field<ComboBox>("Include").SelectedIndex = (int)BatchSelection.Archives;
+        var nextBatch = await Preview();
+        string incoming = Path.Combine(nextSource, "batch_1", "1.mp4");
+        Assert(nextBatch.Single(r => r.Action == "Move").Proposed == incoming
+            && nextBatch.All(r => r.Path == nextClip) && !Directory.Exists(Path.GetDirectoryName(incoming)),
+            "Changing only the source selects a new local batch and leaves Backup out of the recursive preview.");
+        await Review(ActionPreset.Label(PresetAction.PrepareBatch), nextBatch, true);
+        Assert(File.Exists(incoming) && !File.Exists(nextClip) && File.Exists(protectedClip) && Directory.GetFiles(starter).Length == 3,
+            "Preparing another folder leaves the first batch untouched.");
+
+        var workingPreset = new ActionPreset
+        {
+            Action = PresetAction.PrepareBatch, UseWorkingFolder = true, Target = oldParent,
+            Destination = Path.Combine(oldParent, "offline"), BatchFolderName = "Highlights"
+        };
+        workingPreset.Validate(nextSource);
+        var localBatch = BatchDestinationResolver.Resolve(workingPreset.ResolveTarget(nextSource), workingPreset.BatchFolderName);
+        Assert(localBatch.Create && localBatch.Path == Path.Combine(nextSource, "Highlights")
+            && !workingPreset.Summary(nextSource).Contains(oldParent),
+            "A working-folder preset uses its custom batch name locally even when its former destination is offline.");
+        bool rejected = false;
+        try { new BatchDestination(oldStarter, false).Validate(nextSource); }
+        catch (IOException) { rejected = true; }
+        Assert(rejected, "Batch validation rejects a starter in another project.");
 
         string shuffle = Folder("Mix"), backup = Clip(Folder("Mix", "Backup"), "safe.mp4", 9, 35);
         Clip(Folder("Mix", "2023-08"), "oversize.mp4", 65, 36);

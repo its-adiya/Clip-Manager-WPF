@@ -1,11 +1,11 @@
-# Clips Manager WPF v1.0.0
+# Clips Manager WPF v1.0.1
 
 Clips Manager is a native Windows x64 WPF application for organizing MP4 libraries. The solution builds independently of the 2.x repository. The tray icon and tray menu use the Windows Forms notification API. All application pages and review dialogs use WPF.
 
 ## Getting started
 
 1. Exit an older running copy from its tray menu. The two versions share a single-instance lock.
-2. Download `ClipsManager-1.0.0.exe` from [GitHub Releases](https://github.com/its-adiya/Clip-Manager-WPF/releases) or build the solution below. Install the WPF version manually the first time. Older builds check a different repository.
+2. Download `ClipsManager-1.0.1.exe` from [GitHub Releases](https://github.com/its-adiya/Clip-Manager-WPF/releases) or build the solution below. Install the WPF version manually the first time. Older builds check a different repository.
 3. Choose a working folder in **Workspace**. Tracking roots, archive routes and compilation sessions have their own settings.
 4. Press **Ctrl+K** to find a tool or **Ctrl+J** to view jobs and history. Switching pages keeps the current form, preview and selection.
 5. Preview proposed changes, check the complete paths and confirm. Filtering a review only hides rows. It never removes changes from the plan.
@@ -28,7 +28,7 @@ The scheduler compares normalized Windows paths including ancestor folders. Diff
 | Identify clip | Find exact copies of a reference by full hash and duration. The reference stays in place. |
 | Compare folders | Review cross-folder duplicates. Independent matching copies in folder B default to recycling. Check the keeper before confirming. |
 | Remove duplicates | Review exact groups in one folder and its subfolders. The first full path alphabetically is the keeper. |
-| Prepare batch | Shuffle source names, select a duration, refill after duplicate cleanup, move clips and reshuffle remaining names. The highest numbered `c_` starter folder takes precedence. This operation creates no backup copies. |
+| Prepare batch | Choose one source folder. Clips move into its highest-numbered `c_` subfolder or a new batch folder inside it. Older presets' separate destinations are ignored. The tool shuffles source names, fills the target duration, recycles exact duplicates, refills the batch and reshuffles remaining names. It creates no backup copies. |
 | Shuffle batches | Remix MP4s across folders using a maximum playback length. Long clips get their own batch. |
 | Best of the month | Copy unique dated clips to a new folder for a completed month. Set up automatic catch-up under Settings. |
 | Shuffle & name, Name by 10s, Random names | Preview duration order, natural order or random names. The reviewed mapping is fixed until refreshed. |

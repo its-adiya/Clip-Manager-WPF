@@ -163,7 +163,7 @@ internal sealed record RenamePlan(ReadOnlyCollection<RenameChange> Changes)
     }
 }
 
-internal sealed record PrepareBatchPlan(string Source, string Parent, BatchDestination Batch,
+internal sealed record PrepareBatchPlan(string Source, BatchDestination Batch,
     ReadOnlyCollection<PlannedChange> Changes, ReadOnlyCollection<DuplicateClipGroup> DuplicateGroups,
     ReadOnlyCollection<PlannedFile> Guards, TimeSpan StarterDuration, TimeSpan TotalDuration, int StarterCount,
     ReadOnlyCollection<string> StarterPaths, ReadOnlyDictionary<string, TimeSpan> Durations, ReadOnlyCollection<string> Extensions,
@@ -174,43 +174,37 @@ internal sealed record PrepareBatchPlan(string Source, string Parent, BatchDesti
         IOperationProgress progress, CancellationToken ct, Random? random = null)
     {
         source = Path.GetFullPath(source);
-        ActionPreset.ValidateFolder(source);
-        var batch = BatchDestinationResolver.Resolve(preset, source);
-        var candidates = ListCandidates(source, preset.Destination, batch.Path, preset.Selection, extensions, ct);
-        return AnalyzeCandidates(source, preset.Destination, batch, TimeSpan.FromMinutes(preset.DurationMinutes),
+        var batch = BatchDestinationResolver.Resolve(source, preset.BatchFolderName);
+        var candidates = ListCandidates(source, batch.Path, preset.Selection, extensions, ct);
+        return AnalyzeCandidates(source, batch, TimeSpan.FromMinutes(preset.DurationMinutes),
             candidates, extensions, progress, ct, random, preset.Selection);
     }
 
-    private static List<string> ListCandidates(string source, string parent, string destination, BatchSelection selection,
+    private static List<string> ListCandidates(string source, string destination, BatchSelection selection,
         ISet<string> extensions, CancellationToken ct)
     {
         var errors = new List<string>();
-        var candidates = ArchivePaths.Videos([source], extensions, errors, ct, recursive: selection == BatchSelection.Archives)
-            .Where(p => !p.StartsWith(Path.Combine(source, "Backup") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                && !p.StartsWith(destination + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                && !(selection == BatchSelection.Archives && !ClipIdentifier.SamePath(source, parent)
-                    && p.StartsWith(Path.GetFullPath(parent) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+        string backup = Path.Combine(source, "Backup");
+        var candidates = ArchivePaths.Videos([source], extensions, errors, ct, recursive: selection == BatchSelection.Archives,
+                includeSubfolder: folder => !ClipIdentifier.SamePath(folder, backup) && !ClipIdentifier.SamePath(folder, destination))
             .Where(p => selection != BatchSelection.NumberedMp4 || Path.GetExtension(p).Equals(".mp4", StringComparison.OrdinalIgnoreCase)
                 && Path.GetFileNameWithoutExtension(p).Length > 0 && Path.GetFileNameWithoutExtension(p).All(char.IsAsciiDigit)).ToList();
         if (errors.Count > 0) throw new IOException("Batch scan incomplete." + ClipIdentifier.FormatErrors(errors));
         return candidates;
     }
 
-    internal static PrepareBatchPlan AnalyzeCandidates(string source, string parent, BatchDestination batch, TimeSpan limit,
+    internal static PrepareBatchPlan AnalyzeCandidates(string source, BatchDestination batch, TimeSpan limit,
         IEnumerable<string> paths, ISet<string> extensions, IOperationProgress progress, CancellationToken ct,
         Random? random = null, BatchSelection? selection = null)
     {
         source = Path.GetFullPath(source);
-        parent = Path.GetFullPath(parent);
-        ActionPreset.ValidateFolder(source);
-        batch.Validate(source, parent);
+        batch.Validate(source);
         if (limit <= TimeSpan.Zero) throw new ArgumentException("Batch duration must be positive.");
         var candidates = paths.Where(VideoFiles.IsMp4).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (string path in candidates)
-            if (!path.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith(Path.Combine(source, "Backup") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith(batch.Path + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            if (!ArchivePaths.Contains(source, path) || ArchivePaths.Contains(Path.Combine(source, "Backup"), path)
+                || ArchivePaths.Contains(batch.Path, path))
                 throw new IOException("Batch candidate must be inside the source and outside Backup and the batch: " + path);
         random ??= Random.Shared;
         progress.SetIndeterminate("Shuffling source clips before preparing batch...");
@@ -265,7 +259,7 @@ internal sealed record PrepareBatchPlan(string Source, string Parent, BatchDesti
         var remaining = candidates.Where(p => !deleted.Contains(p) && !selectedSet.Contains(p)).ToList();
         Shuffle(remaining, random, ct);
         var remainingShuffle = Permute(remaining, p => preparedPaths[p], sourceFiles);
-        return new(source, parent, batch, changes.AsReadOnly(), groups.AsReadOnly(), guards.Values.ToList().AsReadOnly(), starterDuration,
+        return new(source, batch, changes.AsReadOnly(), groups.AsReadOnly(), guards.Values.ToList().AsReadOnly(), starterDuration,
             TimeSpan.FromTicks(starters.Concat(selected).Where(p => !deleted.Contains(p)).Sum(p => Duration(p).Ticks)), starters.Count,
             starters.AsReadOnly(), new(durations), extensions.ToList().AsReadOnly(), sourceShuffle.AsReadOnly(),
             remainingShuffle.AsReadOnly(), selection);
@@ -299,9 +293,9 @@ internal sealed record PrepareBatchPlan(string Source, string Parent, BatchDesti
 
     private string ExecuteCore(IOperationProgress progress, CancellationToken ct)
     {
-        Batch.Validate(Source, Parent);
+        Batch.Validate(Source);
         if (Selection is { } selection && !SourceShuffle.Select(c => c.File.Path).ToHashSet(StringComparer.OrdinalIgnoreCase)
-            .SetEquals(ListCandidates(Source, Parent, Batch.Path, selection, Extensions.ToHashSet(StringComparer.OrdinalIgnoreCase), ct)))
+            .SetEquals(ListCandidates(Source, Batch.Path, selection, Extensions.ToHashSet(StringComparer.OrdinalIgnoreCase), ct)))
             throw new IOException("The reviewed source videos changed. Analyze again before preparing the batch.");
         if (!Batch.Create && !StarterPaths.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(
             Directory.EnumerateFiles(Batch.Path).Where(p => VideoFiles.IsMp4(p) && Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))))

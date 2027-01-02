@@ -66,12 +66,12 @@ internal sealed class ActionPreset
     internal string Summary(string workingFolder)
     {
         var lines = new List<string> { Name, $"Action: {Label(Action)}", $"Target: {ResolveTarget(workingFolder)}" };
-        if (Action is PresetAction.PrepareBatch or PresetAction.Archive || Action == PresetAction.IdentifyClip && IdentifyBehavior == IdentifyBehavior.Move)
-            lines.Add($"Destination: {Destination}" + (Action == PresetAction.PrepareBatch ? " (batch parent folder)" : ""));
+        if (Action == PresetAction.Archive || Action == PresetAction.IdentifyClip && IdentifyBehavior == IdentifyBehavior.Move)
+            lines.Add($"Destination: {Destination}");
         if (Action == PresetAction.PrepareBatch)
         {
             lines.Add("Selected clips move without backup copies.");
-            lines.Add("Use the highest numbered c_ folder, or create a new batch if none exists.");
+            lines.Add(BatchDestinationResolver.FolderHelp);
             lines.Add($"New folder name: {(string.IsNullOrWhiteSpace(BatchFolderName) ? "batch_1, batch_2, ... (next available)" : BatchFolderName)}");
             lines.Add($"Duration: {DurationMinutes} minutes\nSelection: {Selection}\nShuffle source filenames before preparation and reshuffle remaining clips afterward.\nNaming: incoming clips 1, 2, 3, ... shortest to longest; existing starter filenames preserved (all occupied numbers skipped)");
         }
@@ -105,10 +105,10 @@ internal sealed class ActionPreset
         if (Action == PresetAction.Archive) ArchiveConfiguration(workingFolder).Validate();
         else ValidateFolder(ResolveTarget(workingFolder));
         if (Action == PresetAction.SeekDuplications) ValidateFolder(DirectoryB);
-        if (Action is PresetAction.PrepareBatch or PresetAction.Archive || Action == PresetAction.IdentifyClip && IdentifyBehavior == IdentifyBehavior.Move)
+        if (Action == PresetAction.IdentifyClip && IdentifyBehavior == IdentifyBehavior.Move)
         {
             ValidateFolder(Destination);
-            if (Action != PresetAction.Archive && ClipIdentifier.SamePath(ResolveTarget(workingFolder), Destination) && Action != PresetAction.PrepareBatch)
+            if (ClipIdentifier.SamePath(ResolveTarget(workingFolder), Destination))
                 throw new IOException("Source and destination must be different folders.");
         }
         if (Action == PresetAction.PrepareBatch) BatchDestinationResolver.ValidateName(BatchFolderName);
